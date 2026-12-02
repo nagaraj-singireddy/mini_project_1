@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>House Price Predictor</title>
+  <style>
+    :root {
+      --bg: #f4f6fb; --card: #ffffff; --text: #1b2333; --muted: #6b7686;
+      --border: #e1e6ef; --primary: #3b5bdb; --primary-dark: #2f49b3;
+      --accent: #12b886; --error: #e03131; --shadow: 0 10px 30px rgba(30,45,90,.08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1420; --card: #181f30; --text: #e8ecf5; --muted: #98a3b8;
+        --border: #2a3350; --primary: #5c7cfa; --primary-dark: #4c6ef5;
+        --accent: #38d9a9; --error: #ff6b6b; --shadow: 0 10px 30px rgba(0,0,0,.35);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.5;
+    }
+    header {
+      background: linear-gradient(135deg, #3b5bdb, #5f3dc4); color: #fff;
+      padding: 40px 20px 90px; text-align: center;
+    }
+    header h1 { margin: 0 0 6px; font-size: 1.9rem; }
+    header p  { margin: 0; opacity: .85; }
+    main {
+      max-width: 1000px; margin: -60px auto 40px; padding: 0 16px;
+      display: grid; grid-template-columns: 1fr; gap: 20px;
+    }
+    @media (min-width: 900px) { main { grid-template-columns: 1.7fr 1fr; align-items: start; } }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 24px; box-shadow: var(--shadow);
+    }
+    fieldset { border: 0; padding: 0; margin: 0 0 18px; }
+    legend {
+      font-weight: 600; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase;
+      color: var(--primary); margin-bottom: 10px; padding: 0;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+    label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4px; }
+    input, select {
+      width: 100%; padding: 10px 12px; font-size: 1rem; color: var(--text);
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+      outline: none; transition: border-color .15s, box-shadow .15s;
+    }
+    input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(92,124,250,.25); }
+    .actions { display: flex; gap: 10px; margin-top: 6px; }
+    button {
+      cursor: pointer; border: 0; border-radius: 10px; padding: 12px 20px;
+      font-size: 1rem; font-weight: 600; transition: background .15s, transform .05s;
+    }
+    button:active { transform: translateY(1px); }
+    .primary { background: var(--primary); color: #fff; flex: 1; }
+    .primary:hover { background: var(--primary-dark); }
+    .primary:disabled { opacity: .6; cursor: wait; }
+    .ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+    .ghost:hover { color: var(--text); }
+    .result h2 { margin: 0 0 12px; font-size: 1rem; color: var(--muted); font-weight: 600; }
+    .price { font-size: 2.4rem; font-weight: 800; color: var(--accent); margin: 8px 0; word-break: break-word; }
+    .placeholder { color: var(--muted); }
+    .errors { color: var(--error); font-size: .92rem; margin: 0; padding-left: 18px; }
+    .note { font-size: .78rem; color: var(--muted); margin-top: 14px; }
+    footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 0 0 30px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>House Price Predictor</h1>
+    <p>Enter the property details and get an instant estimate.</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <form id="predict-form" novalidate>
+        {% for group in groups %}
+        <fieldset>
+          <legend>{{ group }}</legend>
+          <div class="grid">
+            {% for f in fields if f.group == group %}
+            <div>
+              <label for="{{ f.name }}">{{ f.label }}</label>
+              {% if f.choices %}
+              <select id="{{ f.name }}" name="{{ f.name }}">
+                {% for value, text in f.choices %}
+                <option value="{{ value }}" {{ 'selected' if value == f.default }}>{{ text }}</option>
+                {% endfor %}
+              </select>
+              {% else %}
+              <input type="number" id="{{ f.name }}" name="{{ f.name }}"
+                     min="{{ f.min }}" max="{{ f.max }}" step="{{ f.step }}"
+                     value="{{ f.default }}" required>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+        </fieldset>
+        {% endfor %}
+
+        <div class="actions">
+          <button type="submit" class="primary" id="submit-btn">Predict price</button>
+          <button type="reset" class="ghost" id="reset-btn">Reset</button>
+        </div>
+      </form>
+    </section>
+
+    <aside class="card result" aria-live="polite">
+      <h2>Estimated price</h2>
+      <div id="result"><p class="placeholder">Fill in the form and click <b>Predict price</b>.</p></div>
+      <p class="note">Estimate from a linear regression model. It is a rough guide, not a valuation.</p>
+    </aside>
+  </main>
+
+  <footer>Built with Flask &amp; scikit-learn</footer>
+
+  <script>
+    const form = document.getElementById("predict-form");
+    const btn = document.getElementById("submit-btn");
+    const result = document.getElementById("result");
+
+    function showErrors(list) {
+      result.innerHTML = '<ul class="errors">' + list.map(e => "<li>" + e.replace(/</g, "&lt;") + "</li>").join("") + "</ul>";
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      btn.disabled = true; btn.textContent = "Predicting...";
+      try {
+        const res = await fetch("/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(Object.fromEntries(new FormData(form).entries()))
+        });
+        const data = await res.json();
+        if (data.success) {
+          result.innerHTML = '<div class="price">' + data.formatted + "</div>";
+        } else {
+          showErrors(data.errors || ["Something went wrong."]);
+        }
+      } catch (err) {
+        showErrors(["Could not reach the server. Is app.py running?"]);
+      } finally {
+        btn.disabled = false; btn.textContent = "Predict price";
+      }
+    });
+
+    document.getElementById("reset-btn").addEventListener("click", () => {
+      result.innerHTML = '<p class="placeholder">Fill in the form and click <b>Predict price</b>.</p>';
+    });
+  </script>
+</body>
+</html>
