@@ -212,3 +212,6 @@ The model was trained with label-encoded cities. The app shows city names and se
 
 - [ ] Show model performance metrics (R², MAE) in the UI
 - [ ] Prediction
+
+## Author
+**Singireddy Nagaraju**
